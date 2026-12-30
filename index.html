@@ -66,6 +66,11 @@ textarea{min-height:76px;resize:vertical}
 .fotoItem .quando{font-size:12px;color:var(--tinta2);margin-bottom:6px}
 .fotoItem .bt{display:inline-block;margin-top:2px}
 .fotoItem input[type=file]{display:none}
+.leit{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0 10px;align-items:end}
+.leit .dicaLeit,.leit .prox,.leit .avisoLeit{grid-column:1/-1}
+.leit .dicaLeit{background:var(--azul2);border-radius:7px;padding:8px 10px;font-size:13px;color:var(--tinta)}
+.item.feito .leit .avisoLeit,.leit .avisoLeit{color:var(--verm);font-weight:600}
+.leit input{font-size:16px;min-height:44px}
 #mapaLoc{margin-top:10px;color:var(--azul);font-size:14px;font-weight:600}
 #mapaLoc img{display:block;width:100%;max-width:420px;border:1px solid var(--linha);border-radius:8px;margin-bottom:6px}
 .selet{margin-top:8px;cursor:default}
@@ -654,6 +659,9 @@ Folha.prototype.prepara=function(lista, r){
     var extra = it[3]==='seletoras'
       ? ['Água gelada: '+(r.seletAg||'não informada')+'     Condensação: '+(r.seletCond||'não informada'),
          'Rodízio semanal: '+(r.rodizio?'feito nesta partida':'não feito nesta partida')]
+      : (it[3] && it[3].leit) ? [['Água gelada','agEnt','agSai'],['Condensação','cdEnt','cdSai']].map(function(l){
+          var v=(r.leit||{})[it[3].leit]||{}; function g(k){ var x=(v[k]||'').trim(); return x ? x+' °C' : 'não informada'; }
+          return l[0]+':  entrada '+g(l[1])+'   |   saída '+g(l[2]); })
       : (it[3] && it[3].op) ? [it[3].rot+': '+((r.sel||{})[ch]||'não informado')] : [];
     return {tx:tx, extra:extra, cab:tx.length*4.5+9.8+extra.length*4.6, quando:r.itens[n], porFoto:!!(r.porFoto&&r.porFoto[n]),
             c:c, prop:prop, erro:erro, razao:prop?prop.height/prop.width:0};
@@ -872,7 +880,79 @@ var N_TORRES='A Torre 2 entra com a água a 29 °C e a Torre 1 a 30 °C. Se a á
 var N_IHM='Uma foto só da tela da IHM, mostrando o modo no rodapé e o sino de alarme. LOCAL: operar na IHM. REDE: operar pelo quadro de automação. Com alarme, não ligar antes de resolver';
 var N_PARAR='Em LOCAL, desligar na IHM. Em REDE, no quadro de automação. Esperar a IHM indicar LOCAL PARADO ou REDE PARADO e fotografar';
 var N_NIVEL='Conferir e fotografar pela mangueira de nível';
+var N_LEIT='Na tela inicial da IHM deste chiller, conferir o sino de alarme, fotografar e copiar as quatro temperaturas';
 var ITENS={
+ ligar:[
+  /* cobertura */
+  ['Registro da boia da TORRE 1 aberto','A Torre 1 é a do fundo; a primeira à direita é a Torre 2. Conferir a plaqueta antes de abrir. Abrir só este: a boia da Torre 2 e os enchimentos rápidos ficam fechados','boia-aberta'],
+  ['TORRE 1 — nível da bacia normal',N_NIVEL,'bacia-t1'],
+  ['TORRE 1 — ladrão sem escoar','','ladrao-t1'],
+  ['TORRE 2 — nível da bacia normal',N_NIVEL,'bacia-t2'],
+  ['TORRE 2 — ladrão sem escoar','','ladrao-t2'],
+  ['Válvulas de ENTRADA de água das duas torres abertas','Ficam no alto, uma em cada torre. Uma foto que pegue as duas, com as manoplas no sentido do tubo','valv-torres-ent'],
+  ['Válvulas de SAÍDA de água das duas torres abertas','Ficam na saída da bacia, uma em cada torre. Uma foto que pegue as duas, com as manoplas no sentido do tubo','valv-torres-sai'],
+  ['Sinaleiros do quadro das softs, na antessala das torres','As duas vermelhas acesas: as softs estão energizadas. As verdes ficam apagadas até as torres entrarem','sinal-softs'],
+  /* descida pela Ala B */
+  ['Fancoils da Ala B ligados em 20 °C','8 fancoils, do 3.º pavimento ao térreo. Ligar todos, escolher um na lista e fotografar o termostato dele marcando 20 °C','fan-b',fancoils('B')],
+  /* CAG: conferir tudo antes de energizar */
+  ['Quadro de força e comando — nenhum disjuntor desarmado','Antes de energizar qualquer coisa','quadro'],
+  ['As 4 válvulas borboleta do CHILLER 1 abertas','Manopla no mesmo sentido do tubo','valv-ch1'],
+  ['As 4 válvulas borboleta do CHILLER 2 abertas','Manopla no mesmo sentido do tubo','valv-ch2'],
+  ['Bombas de ÁGUA GELADA — as 6 válvulas borboleta abertas','Entrada e saída das 3 bombas, inclusive a reserva. Uma foto que pegue o conjunto, com as manoplas no sentido do tubo','valv-bag'],
+  ['Bombas de ÁGUA DE CONDENSAÇÃO — as 6 válvulas borboleta abertas','Entrada e saída das 3 bombas, inclusive a reserva. Uma foto que pegue o conjunto, com as manoplas no sentido do tubo','valv-bac'],
+  /* CAG: energizar na ordem */
+  ['Chave seletora das torres LIGADA','Ela só energiza: é normal nenhuma torre partir na hora. Cada uma entra sozinha, pela temperatura da água',''],
+  ['Sinaleiros das torres conferidos no quadro da CAG','Azul da Torre 1 aceso no início do dia é falso alarme: apaga quando ela entra. Se a água chegar a 30 °C e a Torre 1 não entrar, aí é falha real','sinal-torres'],
+  ['Seletoras das bombas na posição do dia','Escolher abaixo a posição de cada seletora e fotografar o quadro','quadro-bombas','seletoras'],
+  ['Bombas ligadas uma por vez, aguardando a comutação para triângulo','2 de água gelada e 2 de condensação. Fotografar o quadro com as bombas ligadas','bombas-lig'],
+  ['Confirmado pelo ruído que as duas bombas de cada circuito entraram','',''],
+  ['CHILLER 1 — modo (LOCAL ou REDE) conferido e sem alarme',N_IHM,'ihm1'],
+  ['CHILLER 2 — modo (LOCAL ou REDE) conferido e sem alarme','Uma foto só da tela da IHM, como no Chiller 1','ihm2'],
+  ['CHILLER 1 ligado','Só com as bombas já em regime. Fotografar a IHM com ele funcionando','ch1-lig'],
+  ['CHILLER 2 ligado','Fotografar a IHM com ele funcionando','ch2-lig'],
+  ['Quadro de automação mostrando os dois chillers ligados','','auto-lig'],
+  /* Ala A */
+  ['Fancoils da Ala A ligados em 20 °C','8 fancoils. Ligar todos, escolher um na lista e fotografar o termostato dele marcando 20 °C','fan-a',fancoils('A')],
+  ['Fancoil do SUBSOLO ligado em 20 °C','Pertence à Ala A e fica fora do percurso dos pavimentos','fan-sub']
+ ],
+ desligar:[
+  ['CHILLER 1 desligado e PARADO na IHM',N_PARAR,'ihm1-par'],
+  ['CHILLER 2 desligado e PARADO na IHM',N_PARAR,'ihm2-par'],
+  ['Quadro de automação mostrando os dois chillers parados','Só depois dos dois parados é que as bombas podem ser desligadas','auto-par'],
+  ['Bombas desligadas uma por vez','Esperar uns 10 segundos entre uma e outra; nunca todas de uma vez. Fotografar o quadro com as bombas desligadas','bombas-des'],
+  ['Chave seletora das torres DESLIGADA','As duas torres, mesmo que só uma esteja operando. Fotografar a seletora desligada','torres-des'],
+  ['Fancoils da Ala B desligados, subindo do térreo ao 3.º','Desligar todos, escolher um pavimento na lista e fotografar o quadro de comando dos fancoils de lá, desligado','fan-b-des',quadrosFan('B')],
+  ['Registro da boia da TORRE 1 fechado','Torre 1 é a do fundo; a primeira à direita é a Torre 2 — conferir a plaqueta. Conferir também que a boia da Torre 2 e os enchimentos rápidos estão fechados','boia-fechada'],
+  ['Fancoils da Ala A desligados','Desligar todos, escolher um pavimento na lista e fotografar o quadro de comando dos fancoils de lá, desligado','fan-a-des',quadrosFan('A')],
+  ['Fancoil do SUBSOLO desligado','Fotografar o quadro de comando dele, desligado','fan-sub-des']
+ ],
+ onze:[
+  ['Fancoils da Ala A ajustados para 23 °C','8 fancoils. Ajustar todos, escolher um na lista e fotografar o termostato dele marcando 23 °C','fan-a-23',fancoils('A')],
+  ['Fancoils da Ala B ajustados para 23 °C','8 fancoils, do 3.º pavimento ao térreo. Ajustar todos, escolher um na lista e fotografar o termostato dele marcando 23 °C','fan-b-23',fancoils('B')],
+  ['Fancoil do SUBSOLO ajustado para 23 °C','','fan-sub-23'],
+  ['CHILLER 1 — sem alarme e leituras na IHM',N_LEIT,'ihm1-alarme',{leit:'1'}],
+  ['CHILLER 2 — sem alarme e leituras na IHM',N_LEIT,'ihm2-alarme',{leit:'2'}],
+  ['Quadro de automação — os dois chillers em funcionamento normal','','auto'],
+  ['Sinaleiros das torres no quadro da CAG, sem falha','Verde: torre funcionando. Azul: falha. '+N_TORRES,'sinal-torres'],
+  ['Sinaleiros do quadro das softs, na antessala das torres','As duas vermelhas ficam sempre acesas: as softs estão energizadas. Verde acesa: torre funcionando','sinal-softs'],
+  ['TORRE 1 — nível da bacia normal',N_NIVEL,'bacia-t1'],
+  ['TORRE 1 — ladrão sem escoar','','ladrao-t1'],
+  ['TORRE 2 — nível da bacia normal',N_NIVEL,'bacia-t2'],
+  ['TORRE 2 — ladrão sem escoar','','ladrao-t2']
+ ],
+ duas:[
+  ['CHILLER 1 — sem alarme e leituras na IHM',N_LEIT,'ihm1-alarme',{leit:'1'}],
+  ['CHILLER 2 — sem alarme e leituras na IHM',N_LEIT,'ihm2-alarme',{leit:'2'}],
+  ['Quadro de automação — os dois chillers em funcionamento normal','','auto'],
+  ['Sinaleiros das torres no quadro da CAG, sem falha','Verde: torre funcionando. Azul: falha. '+N_TORRES,'sinal-torres'],
+  ['Sinaleiros do quadro das softs, na antessala das torres','As duas vermelhas ficam sempre acesas: as softs estão energizadas. Verde acesa: torre funcionando','sinal-softs'],
+  ['TORRE 1 — nível da bacia normal',N_NIVEL,'bacia-t1'],
+  ['TORRE 1 — ladrão sem escoar','','ladrao-t1'],
+  ['TORRE 2 — nível da bacia normal',N_NIVEL,'bacia-t2'],
+  ['TORRE 2 — ladrão sem escoar','','ladrao-t2']
+ ]
+};
+var ITENS_V5={
  ligar:[
   /* cobertura */
   ['Registro da boia da TORRE 1 aberto','A Torre 1 é a do fundo; a primeira à direita é a Torre 2. Conferir a plaqueta antes de abrir. Abrir só este: a boia da Torre 2 e os enchimentos rápidos ficam fechados','boia-aberta'],
@@ -1145,16 +1225,21 @@ var LIGAR_V1=[
   ['Fancoils da Ala A ligados em 20 °C','8 fancoils','fan-a'],
   ['Fancoil do SUBSOLO ligado em 20 °C','Pertence à Ala A e fica fora do percurso dos pavimentos','fan-sub']
  ];
-var VERSAO=5;
+var VERSAO=6;
 function listaDe(r){
   var v=r.v||1;
   if(v<2 && r.tipo==='ligar') return LIGAR_V1;
-  return (v<3 ? ITENS_V2 : v<4 ? ITENS_V3 : v<5 ? ITENS_V4 : ITENS)[r.tipo];
+  return (v<3 ? ITENS_V2 : v<4 ? ITENS_V3 : v<5 ? ITENS_V4 : v<6 ? ITENS_V5 : ITENS)[r.tipo];
 }
+/* leituras de cada chiller, na ordem em que aparecem na tela */
+var LEIT=[['agEnt','Água gelada — entrada (retorno)','ex.: 8,6'],['agSai','Água gelada — saída','ex.: 5,1'],
+          ['cdEnt','Condensação — entrada','ex.: 29,4'],['cdSai','Condensação — saída','ex.: 33,9']];
+function leitDe(r,c){ return (r.leit||{})[c]||{}; }
 function emUso(r){
   return !!(Object.keys(r.itens).length || Object.keys(r.fotos).length || Object.keys(r.sel||{}).length ||
     ['tAgEnt','tAgSai','tCondEnt','tCondSai','seletAg','seletCond','ocorr'].some(function(k){ return (r[k]||'').trim(); }) ||
-    r.rodizio || r.local);
+    r.rodizio || r.local ||
+    Object.keys(r.leit||{}).some(function(c){ return LEIT.some(function(l){ return (r.leit[c][l[0]]||'').trim(); }); }));
 }
 /* checklist em andamento da primeira versão: passa para a segunda ordem */
 function migra(r){
@@ -1175,6 +1260,7 @@ var PROXIMA={'1/2':'1/3','1/3':'2/3','2/3':'1/2'};
 function faltaSeletora(r){ return !(r.seletAg && r.seletCond); }
 function faltaEscolha(it,r){
   if(it[3]==='seletoras') return faltaSeletora(r);
+  if(it[3] && it[3].leit) return LEIT.some(function(l){ return !(leitDe(r,it[3].leit)[l[0]]||'').trim(); });
   return !!(it[3] && it[3].op) && !(r.sel||{})[it[2]];
 }
 
@@ -1210,7 +1296,7 @@ function novo(tipo){
           funcao:fu, funcaoOutra:fu==='Outro'?fuOutra:'', inicio:hoje(),
           itens:{}, fotos:{}, porFoto:{},
           tAgEnt:'', tAgSai:'', tCondEnt:'', tCondSai:'',
-          seletAg:'', seletCond:'', rodizio:false, sel:{}, ocorr:'', local:null};
+          seletAg:'', seletCond:'', rodizio:false, sel:{}, leit:{}, ocorr:'', local:null};
 }
 /* Armazenamento: as fotos de um dia passam do limite do localStorage (uns 5 MB),
    então o checklist atual e o histórico ficam no IndexedDB. Se o navegador não
@@ -1333,6 +1419,7 @@ function pintaItens(){
       d.className='item'+(c.checked?' feito':''); pintaCarimbo(); salva(); progresso();
     }
     if(it[3]==='seletoras') t.appendChild(caixaSeletoras(escolheu));
+    else if(it[3] && it[3].leit) t.appendChild(caixaLeituras(it, escolheu));
     else if(it[3] && it[3].op) t.appendChild(caixaLista(it, escolheu));
     if(chave){
       var caixa=document.createElement('div'); caixa.className='fotoItem';
@@ -1358,6 +1445,27 @@ function pintaItens(){
   });
   progresso();
   if(typeof folgaBarra==='function') folgaBarra();
+}
+function oQueFalta(it){ return it[3] && it[3].leit ? 'faltam leituras' : 'falta escolher na lista'; }
+/* as quatro temperaturas de um chiller, dentro do item da IHM dele */
+function caixaLeituras(it, aoMudar){
+  var c=it[3].leit, cx=document.createElement('div'); cx.className='selet leit';
+  cx.innerHTML='<div class="dicaLeit"><b>Azul</b> é água gelada e <b>vermelho</b> é condensação. '+
+      'Seta → é saída do chiller; seta ← é entrada.</div>'+
+    LEIT.map(function(l){ var id='lt'+c+l[0];
+      return '<div><label class="campo" for="'+id+'">'+l[1]+' (°C)</label>'+
+        '<input type="text" inputmode="decimal" autocomplete="off" id="'+id+'" placeholder="'+l[2]+'"></div>'; }).join('')+
+    '<div class="avisoLeit perigo" style="display:none">Entrada de condensação acima de 36 °C: verificar se as duas torres estão entrando.</div>'+
+    '<div class="prox">Entrada de condensação: normal de 30 a 32 °C, até 34 °C em dia quente.</div>';
+  function alerta(){ var v=parseFloat(String(leitDe(est,c).cdEnt||'').replace(',','.'));
+    cx.querySelector('.avisoLeit').style.display=v>36?'':'none'; }
+  LEIT.forEach(function(l){
+    var i=cx.querySelector('#lt'+c+l[0]); i.value=leitDe(est,c)[l[0]]||'';
+    i.addEventListener('input',function(){
+      est.leit=est.leit||{}; est.leit[c]=est.leit[c]||{}; est.leit[c][l[0]]=this.value; alerta(); aoMudar();
+    });
+  });
+  alerta(); return cx;
 }
 /* lista suspensa que identifica o que está na foto */
 function caixaLista(it, aoMudar){
@@ -1403,8 +1511,8 @@ function progresso(){
   g('progTxt').textContent=f+' de '+tot;
   var falta=[];
   listaDe(est).forEach(function(it,n){
-    if(!est.itens[n]) falta.push(it[0]+(est.fotos[it[2]]&&faltaEscolha(it,est)?' — <b>falta escolher na lista</b>':''));
-    else if(it[3]!=='seletoras' && faltaEscolha(it,est)) falta.push(it[0]+' — <b>falta escolher na lista</b>');
+    if(!est.itens[n]) falta.push(it[0]+(est.fotos[it[2]]&&faltaEscolha(it,est)?' — <b>'+oQueFalta(it)+'</b>':''));
+    else if(it[3]!=='seletoras' && faltaEscolha(it,est)) falta.push(it[0]+' — <b>'+oQueFalta(it)+'</b>');
   });
   if(est.tipo==='ligar' && faltaSeletora(est)) falta.push('Escolher a posição das seletoras das bombas');
   var av=g('avisoPend');
@@ -1609,7 +1717,7 @@ function pintaTopo(){
   if(est.local){ ml.href=linkMapa(est.local);
     im.style.display=est.local.mapa?'':'none'; if(est.local.mapa) im.src=est.local.mapa; }
   ['tAgEnt','tAgSai','tCondEnt','tCondSai'].forEach(function(k){ g(k).value=est[k]||''; });
-  g('cartaoLeit').style.display = ehRonda(est.tipo) ? '' : 'none';
+  g('cartaoLeit').style.display = ehRonda(est.tipo) && (est.v||1)<6 ? '' : 'none';
   est.funcao=nomeFuncao(est.funcao); g('funcao').value=est.funcao; g('funcaoOutra').value=est.funcaoOutra||'';
   mostraFuncaoOutra();
   g('ocorr').value=est.ocorr||'';
